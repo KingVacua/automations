@@ -1,8 +1,9 @@
-# automations
+# Automations
 
-Internal scheduling and event automations on GitHub Actions.
+Scheduled GitHub Actions for the KingVacua repositories. The workflows run on
+GitHub's servers and need nothing online here.
 
-## Scheduled work
+## Workflows
 
 | Workflow | When (UTC) | What it does |
 | --- | --- | --- |
@@ -36,5 +37,8 @@ merge two workflows. On the next weekly run the check edits the same issue. It
 opens a new issue only when the old one is closed and a limit is crossed again.
 
 The run stays green. The issue is the trigger, and a warning on the run page
-says how many repositories are over a limit. Opening issues needs the `GH_TOKEN`
-secret; without it the workflow only reads this repository and opens no issue.
+says how many repositories are over a limit. A trigger that failed, or that was
+skipped, adds a warning with the repository name and the reason, so a bad
+`GH_TOKEN` does not stay hidden in the report. Opening issues needs the
+`GH_TOKEN` secret; without it the workflow only reads this repository and opens
+no issue.
