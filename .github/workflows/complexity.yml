@@ -1,0 +1,46 @@
+# Runs on a timer, once a week.
+# GitHub runs this on its own servers. Nothing here needs to stay online.
+#
+# It measures every repository and opens one issue where a repository grew past
+# a limit. See jobs/complexity.mjs and the README.
+name: complexity
+
+on:
+  schedule:
+    # Monday at 06:40 UTC. 06:40 keeps it clear of the 07:20 digest.
+    - cron: "40 6 * * 1"
+  # Gives a "Run workflow" button in the Actions tab, for a test run.
+  workflow_dispatch:
+
+# One run at a time.
+concurrency:
+  group: complexity
+  cancel-in-progress: false
+
+# The job reads, and it opens the trigger issue with GH_TOKEN.
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 20
+      - name: Measure every repository and trigger compression
+        env:
+          # GH_TOKEN reads every repository and opens the trigger issues.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node jobs/complexity.mjs
+
+      - name: Save the report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: complexity
+          path: reports/complexity.md
