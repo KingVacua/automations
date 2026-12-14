@@ -15,12 +15,15 @@ export const only = (process.env.REPOS || "")
   .map((name) => name.trim())
   .filter(Boolean);
 
-async function request(path) {
+async function request(path, options = {}) {
   const res = await fetch("https://api.github.com" + path, {
+    method: options.method || "GET",
+    body: options.body,
     headers: {
       accept: "application/vnd.github+json",
       "x-github-api-version": "2022-11-28",
       "user-agent": "automations",
+      ...(options.body ? { "content-type": "application/json" } : {}),
       ...(token ? { authorization: "Bearer " + token } : {}),
     },
   });
@@ -68,6 +71,57 @@ export async function listRepos() {
     throw new Error("No repository to read. Set the GH_TOKEN secret.");
   }
   return [pick(await request(`/repos/${thisRepository}`))];
+}
+
+// The list of failures that were already reported lives in one issue.
+const STATE_TITLE = "Known broken runs";
+
+export async function readKnown() {
+  if (!thisRepository) {
+    throw new Error("No repository to read the known list from.");
+  }
+  const issues = await request(
+    `/repos/${thisRepository}/issues?state=all&per_page=100`
+  );
+  const issue = issues.find((item) => item.title === STATE_TITLE);
+  if (!issue) return { number: null, failures: {} };
+
+  const block = (issue.body || "").match(/```json\s*([\s\S]*?)```/);
+  if (!block) return { number: issue.number, failures: {} };
+
+  try {
+    return { number: issue.number, failures: JSON.parse(block[1]).failures || {} };
+  } catch {
+    return { number: issue.number, failures: {} };
+  }
+}
+
+export async function saveKnown(number, failures) {
+  if (!thisRepository) {
+    throw new Error("No repository to save the known list in.");
+  }
+  const body = [
+    "The hourly check keeps the list of broken runs it already reported here.",
+    "A check turns red only when a failure is not in this list.",
+    "",
+    "```json",
+    JSON.stringify({ failures }, null, 2),
+    "```",
+    "",
+    `Last update: ${new Date().toISOString()}`,
+  ].join("\n");
+
+  if (number) {
+    await request(`/repos/${thisRepository}/issues/${number}`, {
+      method: "PATCH",
+      body: JSON.stringify({ body }),
+    });
+  } else {
+    await request(`/repos/${thisRepository}/issues`, {
+      method: "POST",
+      body: JSON.stringify({ title: STATE_TITLE, body }),
+    });
+  }
 }
 
 function pick(repo) {

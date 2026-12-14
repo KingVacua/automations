@@ -22,8 +22,10 @@ concurrency:
   group: schedule
   cancel-in-progress: false
 
+# The hourly check saves the list of failures it already reported in an issue.
 permissions:
   contents: read
+  issues: write
 
 jobs:
   check:

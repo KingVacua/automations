@@ -1,9 +1,18 @@
 // Timer tasks. The timer passes the task name, for example "check".
-// "check" runs every hour and turns the run red when another repo has a broken run.
+// "check" runs every hour and turns the run red when a repo gets a new broken run.
 // "digest" runs once a day and writes a report of the last 24 hours.
 
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
-import { listRepos, mode, readRepo, thisRepository, only } from "./github.mjs";
+import {
+  listRepos,
+  mode,
+  readKnown,
+  readRepo,
+  saveKnown,
+  thisRepository,
+  only,
+} from "./github.mjs";
+import { mergeState } from "./state.mjs";
 
 const HOURS = 24;
 
@@ -54,12 +63,39 @@ const tasks = {
   check: async () => {
     const since = hoursAgo(HOURS);
     const rows = await scan(since);
-    const broken = rows.filter((row) => row.failedRuns.length > 0);
+    const broken = rows.flatMap((row) =>
+      row.failedRuns.map((run) => ({ repo: row.full, ...run }))
+    );
+
+    // The known list is the memory between runs. It lives in an issue.
+    let known = { number: null, failures: {} };
+    let stateError = "";
+    try {
+      known = await readKnown();
+    } catch (error) {
+      stateError = error.message;
+    }
+
+    const { next, fresh } = mergeState(known.failures, broken);
+
+    if (!stateError) {
+      const before = Object.keys(known.failures).sort().join("\n");
+      const after = Object.keys(next).sort().join("\n");
+      if (before !== after || !known.number) {
+        try {
+          await saveKnown(known.number, next);
+          console.log(`Saved ${Object.keys(next).length} known failure(s).`);
+        } catch (error) {
+          stateError = error.message;
+        }
+      }
+    }
 
     const lines = [
       `### Hourly check`,
       ``,
       `Window: last ${HOURS} hours. Repositories read: ${rows.length}.`,
+      `Alarm: ${fresh.length} new, ${broken.length - fresh.length} known.`,
       ``,
       table(
         ["Repository", "Commits", "Issues opened", "Open issues", "Open PRs", "Broken runs"],
@@ -75,13 +111,34 @@ const tasks = {
       ``,
     ];
 
-    for (const row of broken) {
-      lines.push(`Broken runs in ${row.full}:`);
-      for (const run of row.failedRuns) lines.push(`- [${run.name}](${run.url})`);
-      lines.push("");
+    lines.push(`#### New since the last check: ${fresh.length}`);
+    if (fresh.length) {
+      for (const run of fresh) lines.push(`- [${run.name}](${run.url}) in ${run.repo}`);
+    } else {
+      lines.push("None.");
     }
 
-    if (!broken.length) lines.push("No broken run in the window.");
+    lines.push(``, `#### Known broken runs, already reported: ${broken.length - fresh.length}`);
+    if (broken.length - fresh.length) {
+      for (const run of broken) {
+        const before = next[run.url];
+        if (before && known.failures[run.url]) {
+          lines.push(
+            `- [${run.name}](${run.url}) in ${run.repo}, first seen ${ago(before.firstSeen)} ago`
+          );
+        }
+      }
+    } else {
+      lines.push("None.");
+    }
+
+    if (!broken.length) lines.push("", "No broken run in the window.");
+    if (stateError) {
+      lines.push(
+        "",
+        `Alarm is off this run: the known list could not be read or saved (${stateError}).`
+      );
+    }
     lines.push("", modeLine());
     if (only.length) lines.push(`Limited to: ${only.join(", ")}.`);
 
@@ -92,9 +149,13 @@ const tasks = {
     }
 
     // A red run is the alarm. GitHub sends you a mail for a failed run.
-    if (broken.length > 0) {
-      console.error(`Attention: ${broken.length} repository(ies) with a broken run.`);
+    // Old failures stay in the summary and do not ring again.
+    if (!stateError && fresh.length > 0) {
+      console.error(`Attention: ${fresh.length} new broken run(s).`);
       process.exitCode = 1;
+    }
+    if (stateError) {
+      console.error(`Alarm off: ${stateError}`);
     }
   },
 
