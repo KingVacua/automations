@@ -4,10 +4,11 @@ name: schedule
 
 on:
   schedule:
-    # Every hour at minute 0, UTC. The shortest allowed gap is 5 minutes.
-    - cron: "0 * * * *"
-    # Once a day at 07:00 UTC.
-    - cron: "0 7 * * *"
+    # Every hour at minute 7, UTC. The shortest allowed gap is 5 minutes.
+    # Minute 7, not minute 0: the hour start is the busiest minute on GitHub.
+    - cron: "7 * * * *"
+    # Once a day at 07:20 UTC. 07:20, not 07:00, so it does not start with the hourly run.
+    - cron: "20 7 * * *"
   # Gives a "Run workflow" button in the Actions tab, for a test run.
   workflow_dispatch:
     inputs:
@@ -23,20 +24,25 @@ concurrency:
   cancel-in-progress: false
 
 # The hourly check saves the list of failures it already reported in an issue.
+# Only that job writes, so only that job gets issues: write.
 permissions:
   contents: read
-  issues: write
 
 jobs:
   check:
     # The hourly timer, or a manual run of "check".
     if: >
-      github.event.schedule == '0 * * * *' ||
+      github.event.schedule == '7 * * * *' ||
       (github.event_name == 'workflow_dispatch' && inputs.task == 'check')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: 20
@@ -50,12 +56,14 @@ jobs:
   digest:
     # The daily timer, or a manual run of "digest".
     if: >
-      github.event.schedule == '0 7 * * *' ||
+      github.event.schedule == '20 7 * * *' ||
       (github.event_name == 'workflow_dispatch' && inputs.task == 'digest')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: 20
