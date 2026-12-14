@@ -29,6 +29,10 @@ env:
   MAINTENANCE_TZ: 'America/Chicago'
   SELF_CHECK_STATUS: status/health.json
   SELF_CHECK_STATE: status/heal.json
+  GIT_AUTHOR_NAME: self-check
+  GIT_AUTHOR_EMAIL: self-check@invalid
+  GIT_COMMITTER_NAME: self-check
+  GIT_COMMITTER_EMAIL: self-check@invalid
 
 jobs:
   check:
@@ -70,16 +74,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          git add -- "$SELF_CHECK_STATUS" "$SELF_CHECK_STATE"
+          git add -A -- status
           if git diff --cached --quiet; then
             echo "No change to $SELF_CHECK_STATUS."
             exit 0
           fi
-          git -c user.name=self-check -c user.email=self-check@invalid \
-            commit -q -m "self-check: refresh health status"
+          git commit -q -m "self-check: refresh health status"
           # The token reaches git through a local config file, never argv.
           git config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # The other job may have pushed first; take its commit before pushing.
           git pull --rebase --quiet origin main
           git push --quiet origin HEAD:main
           git config --local --unset http.https://github.com/.extraheader
@@ -108,10 +112,10 @@ jobs:
             exit 0
           fi
           git add -- .github/keepalive.md
-          git -c user.name=self-check -c user.email=self-check@invalid \
-            commit -q -m "keepalive: monthly touch"
+          git commit -q -m "keepalive: monthly touch"
           git config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # The other job may have pushed first; take its commit before pushing.
           git pull --rebase --quiet origin main
           git push --quiet origin HEAD:main
           git config --local --unset http.https://github.com/.extraheader
