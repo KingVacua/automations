@@ -50,6 +50,16 @@ function modeLine() {
   );
 }
 
+// Puts a warning on the run itself, not only in the summary text.
+function warnNoToken() {
+  if (mode === "account") return;
+  const where = thisRepository || "the repository this workflow runs in";
+  console.log(
+    `::warning title=GH_TOKEN secret missing::Only ${where} was read, not all repositories. ` +
+      `Add the GH_TOKEN secret.`
+  );
+}
+
 function table(head, rows) {
   return [
     `| ${head.join(" | ")} |`,
@@ -61,6 +71,7 @@ function table(head, rows) {
 const tasks = {
   // Runs every hour.
   check: async () => {
+    warnNoToken();
     const since = hoursAgo(HOURS);
     const rows = await scan(since);
     const broken = rows.flatMap((row) =>
@@ -162,6 +173,7 @@ const tasks = {
 
   // Runs once a day at 07:00 UTC.
   digest: async () => {
+    warnNoToken();
     const since = hoursAgo(HOURS);
     const rows = await scan(since);
 
