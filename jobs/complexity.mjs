@@ -287,6 +287,44 @@ function comma(value) {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+// A workflow command carries its text on one line. A percent sign and a line
+// break change the meaning of the line, so write them as escape codes.
+function escapeCommand(text) {
+  return String(text)
+    .replace(/%/g, "%25")
+    .replace(/\r/g, "%0D")
+    .replace(/\n/g, "%0A");
+}
+
+// Warns on the run page with the name of the repository. A warning does not
+// change the run result, so the run stays green and the self-check does not
+// re-run it. `title` and `message` go on one line each.
+export function warning(title, message) {
+  console.log(`::warning title=${escapeCommand(title)}::${escapeCommand(message)}`);
+}
+
+// Turns the trigger state of every row into the warnings the run page shows.
+// A trigger that failed, and a trigger that was skipped, appear here with the
+// repository name, so a bad GH_TOKEN cannot hide behind the report.
+export function triggerWarnings(rows) {
+  const out = [];
+  for (const row of rows) {
+    const state = row.trigger || "";
+    if (state.startsWith("failed:")) {
+      out.push({
+        title: `Compression trigger failed for ${row.repo.full}`,
+        message: state.slice("failed:".length).trim(),
+      });
+    } else if (state.startsWith("not triggered:")) {
+      out.push({
+        title: `Compression trigger skipped for ${row.repo.full}`,
+        message: state.slice("not triggered:".length).trim(),
+      });
+    }
+  }
+  return out;
+}
+
 function limitLine(item) {
   const unit = item.unit ? ` ${item.unit}` : "";
   const where = item.path ? ` (${item.path})` : "";
@@ -446,10 +484,15 @@ export async function run(now = new Date()) {
   // The issue is the trigger. The run stays green, so the self-check does not
   // re-run it; the warning shows on the run page.
   if (over.length) {
-    console.log(
-      `::warning title=Compression needed::${over.length} repositories are over a limit.`
+    warning(
+      "Compression needed",
+      `${over.length} repositories are over a limit.`
     );
   }
+
+  // A trigger that failed or was skipped changes nothing in the report alone.
+  // Warn with the repository name so the failure is visible without the report.
+  for (const item of triggerWarnings(rows)) warning(item.title, item.message);
 }
 
 // Only a direct run scans. A test may import the functions above.
