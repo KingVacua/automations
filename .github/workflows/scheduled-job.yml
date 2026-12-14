@@ -55,3 +55,9 @@ jobs:
           node-version: 20
       - name: Run the daily digest
         run: node jobs/scheduled-job.mjs digest
+
+      - name: Save the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest
+          path: reports/digest.md
