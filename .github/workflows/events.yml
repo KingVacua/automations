@@ -1,0 +1,41 @@
+# Runs when something happens, not on a timer.
+# GitHub runs this on its own servers. Nothing here needs to stay online.
+name: events
+
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  release:
+    types: [published]
+  # An outside system can start this with a POST to /repos/{owner}/{repo}/dispatches
+  # and the type below. It needs a token that can write to this repo.
+  repository_dispatch:
+    types: [external-event]
+  workflow_dispatch:
+
+# One run per event. A second call to the same event waits.
+concurrency:
+  group: events-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  handle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Handle the event
+        run: node jobs/router.mjs

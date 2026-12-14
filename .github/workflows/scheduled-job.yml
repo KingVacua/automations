@@ -1,0 +1,57 @@
+# Runs on a timer.
+# GitHub runs this on its own servers. Nothing here needs to stay online.
+name: schedule
+
+on:
+  schedule:
+    # Every hour at minute 0, UTC. The shortest allowed gap is 5 minutes.
+    - cron: "0 * * * *"
+    # Once a day at 07:00 UTC.
+    - cron: "0 7 * * *"
+  # Gives a "Run workflow" button in the Actions tab, for a test run.
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Which task to run
+        type: choice
+        options: [check, digest]
+        default: check
+
+# One run at a time. A second run waits and does not start at the same time.
+concurrency:
+  group: schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # The hourly timer, or a manual run of "check".
+    if: >
+      github.event.schedule == '0 * * * *' ||
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'check')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run the hourly check
+        run: node jobs/scheduled-job.mjs check
+
+  digest:
+    # The daily timer, or a manual run of "digest".
+    if: >
+      github.event.schedule == '0 7 * * *' ||
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'digest')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run the daily digest
+        run: node jobs/scheduled-job.mjs digest
