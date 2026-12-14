@@ -3,6 +3,12 @@
 // A personal token in the GH_TOKEN secret sees every repository of the account.
 
 const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
+// Names the token group without showing the token itself.
+export const tokenSource = process.env.GH_TOKEN
+  ? "GH_TOKEN secret"
+  : process.env.GITHUB_TOKEN
+    ? "built-in token"
+    : "no token";
 export const thisRepository = process.env.GITHUB_REPOSITORY || "";
 
 // "account": a personal token is set, so all repositories are read.
@@ -39,7 +45,7 @@ async function request(path, options = {}) {
           "Set the GH_TOKEN secret to raise the limit from 60 to 5000 requests an hour."
       );
     }
-    throw new Error(`${path} -> ${res.status} ${res.statusText}`);
+    throw new Error(`${path} -> ${res.status} ${res.statusText} [${tokenSource}]`);
   }
 
   return res.json();

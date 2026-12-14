@@ -41,6 +41,10 @@ jobs:
         with:
           node-version: 20
       - name: Run the hourly check
+        env:
+          # Read every repo when the GH_TOKEN secret is set.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node jobs/scheduled-job.mjs check
 
   digest:
@@ -56,6 +60,9 @@ jobs:
         with:
           node-version: 20
       - name: Run the daily digest
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node jobs/scheduled-job.mjs digest
 
       - name: Save the report
