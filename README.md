@@ -1,9 +1,8 @@
-# Automations
+# automations
 
-Scheduled GitHub Actions for the KingVacua repositories. The workflows run on
-GitHub's servers and need nothing online here.
+Internal scheduling and event automations on GitHub Actions.
 
-## Workflows
+## Scheduled work
 
 | Workflow | When (UTC) | What it does |
 | --- | --- | --- |
