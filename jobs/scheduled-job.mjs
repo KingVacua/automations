@@ -155,7 +155,8 @@ const tasks = {
       process.exitCode = 1;
     }
     if (stateError) {
-      console.error(`Alarm off: ${stateError}`);
+      // Shows the reason on the run page and in the Checks tab.
+      console.log(`::error::Alarm off: ${stateError}`);
     }
   },
 
