@@ -80,6 +80,7 @@ jobs:
           # The token reaches git through a local config file, never argv.
           git config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git pull --rebase --quiet origin main
           git push --quiet origin HEAD:main
           git config --local --unset http.https://github.com/.extraheader
 
@@ -111,5 +112,6 @@ jobs:
             commit -q -m "keepalive: monthly touch"
           git config --local http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git pull --rebase --quiet origin main
           git push --quiet origin HEAD:main
           git config --local --unset http.https://github.com/.extraheader
