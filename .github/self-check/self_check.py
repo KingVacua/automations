@@ -24,8 +24,9 @@ Commands:
     self_check.py keepalive --path .github/keepalive.md
     self_check.py render --contract contract/contract.json --table uptime/health-table.json --out out/self-check
 
-Exit codes: 0 done, 1 a real error, 2 the API limit was reached (the status
-file is still written).
+Exit codes: 0 done, 1 a real error, 3 the API limit was reached (the status
+file is still written). Exit 2 stays free for Python and argparse, so a missing
+script or a bad argument fails the workflow.
 
 Plain Python 3, no third-party packages.
 """
@@ -48,6 +49,7 @@ DEFAULT_TZ = "America/Chicago"
 KEEPALIVE_PATH = ".github/keepalive.md"
 MAX_HEALS_PER_RUN = 6
 MAX_STATE_ENTRIES = 400
+EXIT_API_LIMIT = 3
 FAILED = ("failure", "timed_out", "startup_failure")
 CRON_LINE = re.compile(r"^\s*-\s*cron:\s*['\"]?([^'\"#\n]+?)['\"]?\s*(?:#.*)?$", re.MULTILINE)
 NAME_LINE = re.compile(r"^name:\s*(.+?)\s*$", re.MULTILINE)
@@ -466,7 +468,7 @@ def run(args, now=None, client=None):
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write(text)
-    return 2 if limit else 0
+    return EXIT_API_LIMIT if limit else 0
 
 
 def keepalive(args, now=None):
@@ -552,7 +554,9 @@ jobs:
             --state "$SELF_CHECK_STATE" \\
             --window "$MAINTENANCE_WINDOW" \\
             --tz "$MAINTENANCE_TZ" || status=$?
-          if [ "$status" -eq 2 ]; then
+          # Only exit 3 means the API limit. Exit 2 is a Python error or a bad
+          # argument, so it must stop the job.
+          if [ "$status" -eq 3 ]; then
             echo "::warning title=API limit::The token reached its API limit. The run stopped cleanly after writing the status file."
             exit 0
           fi
