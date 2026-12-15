@@ -63,7 +63,9 @@ jobs:
             --state "$SELF_CHECK_STATE" \
             --window "$MAINTENANCE_WINDOW" \
             --tz "$MAINTENANCE_TZ" || status=$?
-          if [ "$status" -eq 2 ]; then
+          # Only exit 3 means the API limit. Exit 2 is a Python error or a bad
+          # argument, so it must stop the job.
+          if [ "$status" -eq 3 ]; then
             echo "::warning title=API limit::The token reached its API limit. The run stopped cleanly after writing the status file."
             exit 0
           fi
