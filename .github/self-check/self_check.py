@@ -59,6 +59,10 @@ class LimitReached(RuntimeError):
     """The token reached its API limit."""
 
 
+class NotFound(RuntimeError):
+    """A write target was not found (HTTP 404)."""
+
+
 # --- the maintenance window ------------------------------------------------
 
 
@@ -226,7 +230,9 @@ class Client:
             if error.code == 403 and error.headers.get("X-RateLimit-Remaining") == "0":
                 raise LimitReached(path) from error
             if error.code == 404:
-                return None
+                if method == "GET":
+                    return None
+                raise NotFound("HTTP 404 on %s %s" % (method, path)) from error
             raise RuntimeError("HTTP %d on %s %s" % (error.code, method, path)) from error
 
     def get(self, path):
@@ -286,7 +292,7 @@ def assess(repo, workflows, runs, now):
     }
 
 
-def enable_disabled(client, repo, workflows, state, now):
+def enable_disabled(client, repo, workflows, state, now, skipped=None):
     """Switch a scheduled workflow back on when GitHub disabled it."""
     listing = client.get("/repos/%s/actions/workflows?per_page=100" % repo) or {}
     by_file = {item.get("path"): item for item in listing.get("workflows", []) if isinstance(item, dict)}
@@ -298,7 +304,13 @@ def enable_disabled(client, repo, workflows, state, now):
         key = "%s|%s|enable" % (repo, workflow["file"])
         if key in state["dispatches"]:
             continue
-        client.put("/repos/%s/actions/workflows/%s/enable" % (repo, item["id"]))
+        try:
+            client.put("/repos/%s/actions/workflows/%s/enable" % (repo, item["id"]))
+        except NotFound as error:
+            if skipped is not None:
+                skipped.append({"workflow": workflow["name"], "reason": str(error)})
+            state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            continue
         state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         healed.append({"workflow": workflow["name"], "action": "enable"})
     return healed
@@ -311,7 +323,12 @@ def heal(client, report, state, now):
         key = "%s|%s|%s" % (report["repo"], item["workflow"], item["run_id"])
         if used >= MAX_HEALS_PER_RUN or key in state["reruns"]:
             continue
-        client.post("/repos/%s/actions/runs/%s/rerun" % (report["repo"], item["run_id"]))
+        try:
+            client.post("/repos/%s/actions/runs/%s/rerun" % (report["repo"], item["run_id"]))
+        except NotFound as error:
+            report["skipped"].append({"workflow": item["workflow"], "reason": str(error)})
+            state["reruns"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            continue
         state["reruns"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         report["healed"].append({"workflow": item["workflow"], "action": "rerun", "run_id": item["run_id"]})
         used += 1
@@ -427,7 +444,7 @@ def run(args, now=None, client=None):
                 "window_utc": window_label(start, end),
                 "maintenance": False,
             })
-            report["healed"].extend(enable_disabled(client, args.repo, workflows, state, now))
+            report["healed"].extend(enable_disabled(client, args.repo, workflows, state, now, report["skipped"]))
             if report["failed"] or report["late"]:
                 heal(client, report, state, now)
         except LimitReached:
