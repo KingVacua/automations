@@ -9,11 +9,12 @@
 // down and can be done as a small change.
 //
 // How to run: node jobs/complexity.mjs
-// Without the GH_TOKEN secret it reads this repository only and opens no issue.
+// With the GH_TOKEN secret it measures every repository and opens the issues.
+// Without it, it measures the public repositories and opens no issue.
 
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { listRepos, mode, thisRepository } from "./github.mjs";
+import { listRepos, mode, only, thisRepository } from "./github.mjs";
 
 // A repository past any of these limits has more places to keep correct than
 // one weekly review can hold. The numbers are on purpose low for these small
@@ -160,6 +161,39 @@ export async function readTree(repo, call = api) {
   };
 }
 
+// Without the GH_TOKEN secret the built-in token cannot list the account's
+// repositories, but it can read the public ones. Measure those, so a missing
+// secret narrows the check to public repositories instead of stopping it.
+export async function publicRepos(owner, call = api) {
+  const repos = [];
+  for (let page = 1; page <= 10; page++) {
+    const batch = await call(
+      `/users/${owner}/repos?per_page=100&type=owner&sort=pushed&page=${page}`
+    );
+    for (const repo of batch) repos.push({ full: repo.full_name });
+    if (batch.length < 100) break;
+  }
+  return repos;
+}
+
+// The repositories this run measures. With the secret, every repository of the
+// account. Without it, every public repository, and this one if the list fails.
+async function reposToRead() {
+  if (mode === "account" || only.length) return listRepos();
+  const owner = (thisRepository || "").split("/")[0];
+  if (!owner) return listRepos();
+  try {
+    const repos = await publicRepos(owner);
+    return repos.length ? repos : listRepos();
+  } catch (error) {
+    console.error(
+      `Could not list the public repositories of ${owner} (${error.message}). ` +
+        "Measuring this repository only."
+    );
+    return listRepos();
+  }
+}
+
 // --- the issue that starts the work ---------------------------------------
 
 export function issueBody(repo, result, now = new Date()) {
@@ -303,6 +337,42 @@ export function warning(title, message) {
   console.log(`::warning title=${escapeCommand(title)}::${escapeCommand(message)}`);
 }
 
+// Says on the run page that the secret is missing, so a run that opens no
+// issue is explained in the first line of the summary.
+export function tokenWarning() {
+  if (mode === "account") return null;
+  return {
+    title: "GH_TOKEN secret missing",
+    message:
+      "No issue was opened. Add the GH_TOKEN secret to open the compression issues.",
+  };
+}
+
+// Turns a repository that could not be read into warnings with its name. One
+// warning per reason: a bad token fails every read with the same text, and a
+// run page with one line per repository would hide the reason.
+export function readWarnings(rows, shown = 5) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!row.error) continue;
+    const group = groups.get(row.error) || [];
+    group.push(row.repo.full);
+    groups.set(row.error, group);
+  }
+
+  const out = [];
+  for (const [error, repos] of groups) {
+    const title =
+      repos.length === 1
+        ? `Complexity read failed for ${repos[0]}`
+        : `Complexity read failed for ${repos.length} repositories`;
+    const names = repos.slice(0, shown).join(", ");
+    const more = repos.length > shown ? ` and ${repos.length - shown} more` : "";
+    out.push({ title, message: `${names}${more}: ${error}` });
+  }
+  return out;
+}
+
 // Turns the trigger state of every row into the warnings the run page shows.
 // A trigger that failed, and a trigger that was skipped, appear here with the
 // repository name, so a bad GH_TOKEN cannot hide behind the report.
@@ -413,8 +483,9 @@ export function renderReport(rows, read, triggers, now = new Date()) {
   if (mode !== "account") {
     lines.push(
       "",
-      `No GH_TOKEN secret is set, so only ${thisRepository || "the repository this workflow runs in"} ` +
-        "was read. Add the GH_TOKEN secret to read every repository and open issues."
+      "No GH_TOKEN secret is set, so no issue was opened and private repositories " +
+        "were not measured. Add the GH_TOKEN secret to measure every repository " +
+        "and open the compression issues."
     );
   }
 
@@ -426,7 +497,7 @@ export function renderReport(rows, read, triggers, now = new Date()) {
 }
 
 export async function run(now = new Date()) {
-  const repos = await listRepos();
+  const repos = await reposToRead();
   const rows = await scan(repos);
   const read = rows.filter((row) => !row.error).length;
   const over = rows.filter((row) => !row.error && row.over.length);
@@ -481,17 +552,24 @@ export async function run(now = new Date()) {
   );
   console.log("Wrote reports/complexity.md and reports/complexity.json");
 
+  // The missing secret comes first, because it explains every skipped trigger
+  // below it on the run page.
+  const missing = tokenWarning();
+  if (missing) warning(missing.title, missing.message);
+
   // The issue is the trigger. The run stays green, so the self-check does not
   // re-run it; the warning shows on the run page.
   if (over.length) {
     warning(
       "Compression needed",
-      `${over.length} repositories are over a limit.`
+      `${over.length} ${over.length === 1 ? "repository is" : "repositories are"} over a limit.`
     );
   }
 
-  // A trigger that failed or was skipped changes nothing in the report alone.
-  // Warn with the repository name so the failure is visible without the report.
+  // A read that failed, and a trigger that failed or was skipped, change
+  // nothing in the report alone. Warn with the repository name so the failure
+  // is visible without the report.
+  for (const item of readWarnings(rows)) warning(item.title, item.message);
   for (const item of triggerWarnings(rows)) warning(item.title, item.message);
 }
 
