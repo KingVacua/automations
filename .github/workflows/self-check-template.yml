@@ -1,0 +1,30 @@
+# Fails when the committed self-check.yml is not what the self-check template
+# renders. The template writes the workflow from two cron lines. This check
+# reads those lines from the committed file, renders the workflow again and
+# compares the two texts. A template change without a new render, or a hand
+# edit of the workflow, fails here.
+name: self-check template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-check-template-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render the template and compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render the template and compare
+        run: python3 .github/self-check/check_template.py
