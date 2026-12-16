@@ -1,3 +1,5 @@
+# Purpose: Render the self-check template and compare it with the checked-in workflow.
+# State: live
 # Fails when the committed self-check.yml is not what the self-check template
 # renders. The template writes the workflow from two cron lines. This check
 # reads those lines from the committed file, renders the workflow again and
