@@ -222,12 +222,17 @@ class Client:
         )
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                if response.headers.get("X-RateLimit-Remaining") == "0":
-                    raise LimitReached(path)
                 raw = response.read()
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as error:
-            if error.code == 403 and error.headers.get("X-RateLimit-Remaining") == "0":
+            headers = error.headers or {}
+            if error.code == 429 or (
+                error.code == 403
+                and (
+                    headers.get("X-RateLimit-Remaining") == "0"
+                    or headers.get("Retry-After") is not None
+                )
+            ):
                 raise LimitReached(path) from error
             if error.code == 404:
                 if method == "GET":
@@ -292,12 +297,19 @@ def assess(repo, workflows, runs, now):
     }
 
 
-def enable_disabled(client, repo, workflows, state, now, skipped=None):
-    """Switch a scheduled workflow back on when GitHub disabled it."""
+def enable_disabled(client, repo, workflows, state, now, skipped=None, limit=MAX_HEALS_PER_RUN):
+    """Switch a scheduled workflow back on when GitHub disabled it.
+
+    Stop after `limit` workflows are enabled, so one run stays bounded.
+    """
+    if limit <= 0:
+        return []
     listing = client.get("/repos/%s/actions/workflows?per_page=100" % repo) or {}
     by_file = {item.get("path"): item for item in listing.get("workflows", []) if isinstance(item, dict)}
     healed = []
     for workflow in workflows:
+        if len(healed) >= limit:
+            break
         item = by_file.get(workflow["path"])
         if not item or item.get("state") != "disabled_inactivity":
             continue
@@ -318,7 +330,9 @@ def enable_disabled(client, repo, workflows, state, now, skipped=None):
 
 def heal(client, report, state, now):
     """One re-run or one dispatch per problem. Never the same thing twice."""
-    used = 0
+    # Enables done before this call count toward the same per-run budget.
+    used = len(report["healed"])
+    performed = 0
     for item in report["failed"]:
         key = "%s|%s|%s" % (report["repo"], item["workflow"], item["run_id"])
         if used >= MAX_HEALS_PER_RUN or key in state["reruns"]:
@@ -332,6 +346,7 @@ def heal(client, report, state, now):
         state["reruns"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         report["healed"].append({"workflow": item["workflow"], "action": "rerun", "run_id": item["run_id"]})
         used += 1
+        performed += 1
     for item in report["late"]:
         key = "%s|%s|%s" % (report["repo"], item["workflow"], now.strftime("%Y-%m-%d"))
         if used >= MAX_HEALS_PER_RUN or key in state["dispatches"]:
@@ -353,7 +368,8 @@ def heal(client, report, state, now):
         state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         report["healed"].append({"workflow": item["workflow"], "action": "dispatch"})
         used += 1
-    return used
+        performed += 1
+    return performed
 
 
 # --- files -----------------------------------------------------------------
