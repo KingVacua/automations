@@ -40,4 +40,6 @@ jobs:
           node-version: 20
 
       - name: Handle the event
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body || '' }}
         run: node jobs/router.mjs

@@ -34,8 +34,12 @@ const handlers = {
 
   "issues.opened": (d) => `Issue #${d.issue?.number} opened: ${d.issue?.title || ""}`,
 
-  "issue_comment.created": (d) =>
-    `New comment on #${d.issue?.number}: ${d.comment?.body?.slice(0, 80) || ""}`,
+  "issue_comment.created": (d) => {
+    const body = process.env.COMMENT_BODY ?? d.comment?.body ?? "";
+    return `New comment on #${d.issue?.number}: ${String(body)
+      .replace(/[\r\n]+/g, " ")
+      .slice(0, 80)}`;
+  },
 
   "release.published": (d) =>
     `Release ${d.release?.tag_name || ""} published`,
