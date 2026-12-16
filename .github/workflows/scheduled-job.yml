@@ -1,3 +1,5 @@
+# Purpose: Run scheduled checks and a digest.
+# State: live
 # Runs on a timer.
 # GitHub runs this on its own servers. Nothing here needs to stay online.
 name: schedule

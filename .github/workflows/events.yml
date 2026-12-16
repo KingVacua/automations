@@ -1,3 +1,5 @@
+# Purpose: Handle repository events.
+# State: live
 # Runs when something happens, not on a timer.
 # GitHub runs this on its own servers. Nothing here needs to stay online.
 name: events
