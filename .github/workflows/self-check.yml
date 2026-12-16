@@ -60,12 +60,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           python3 .github/self-check/heal_missed_schedules.py \
-            --repo "${{ github.repository }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --root . \
             --state "$SELF_CHECK_STATE" \
-            --event "${{ github.event_name }}" \
-            --self-workflow "${{ github.workflow_ref }}" \
-            --self-name "${{ github.workflow }}"
+            --event "$GITHUB_EVENT_NAME" \
+            --self-workflow "$GITHUB_WORKFLOW_REF" \
+            --self-name "$GITHUB_WORKFLOW"
 
       - name: Re-run, enable or dispatch this repository's own workflows
         env:
