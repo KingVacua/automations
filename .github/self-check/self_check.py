@@ -344,8 +344,9 @@ def heal(client, report, state, now):
                 "/repos/%s/actions/workflows/%s/dispatches" % (report["repo"], target),
                 {"ref": "main"},
             )
-        except RuntimeError as error:
+        except NotFound as error:
             # A workflow without `workflow_dispatch` cannot be dispatched. Say so.
+            # Only a 404 is a skip. Other errors and a rate limit must stop the run.
             report["skipped"].append({"workflow": item["workflow"], "reason": str(error)})
             state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             continue
