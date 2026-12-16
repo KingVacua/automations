@@ -548,8 +548,8 @@ jobs:
     if: github.event.schedule == '{cron}' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Both jobs push to main. This group is shared by every writer to main,
-    # so only one writer pushes at a time.
+    # Both jobs push to main. This group is shared with the uptime heartbeat
+    # (the other writer to main), so only one writer pushes at a time.
     concurrency:
       group: status-writers-main
       cancel-in-progress: false
@@ -593,7 +593,7 @@ jobs:
           # The token reaches git through a local config file, never argv.
           git config --local http.https://github.com/.extraheader \\
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          # Main may have moved. Take its commit before pushing.
+          # The other job may have pushed first; take its commit before pushing.
           git pull --rebase --quiet origin main
           if git push --quiet origin HEAD:main; then
             echo "Status pushed."
@@ -647,7 +647,7 @@ jobs:
           git commit -q -m "keepalive: monthly touch"
           git config --local http.https://github.com/.extraheader \\
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          # Main may have moved. Take its commit before pushing.
+          # The other job may have pushed first; take its commit before pushing.
           git pull --rebase --quiet origin main
           if git push --quiet origin HEAD:main; then
             echo "Keepalive pushed."
