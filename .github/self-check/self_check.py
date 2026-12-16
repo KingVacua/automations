@@ -297,18 +297,22 @@ def assess(repo, workflows, runs, now):
     }
 
 
-def enable_disabled(client, repo, workflows, state, now, skipped=None, limit=MAX_HEALS_PER_RUN):
+def enable_disabled(client, repo, workflows, state, now, skipped=None, limit=MAX_HEALS_PER_RUN, healed=None):
     """Switch a scheduled workflow back on when GitHub disabled it.
 
     Stop after `limit` workflows are enabled, so one run stays bounded.
+    `healed` is updated in place, so enables done before an API limit are
+    kept by the caller.
     """
+    if healed is None:
+        healed = []
     if limit <= 0:
-        return []
+        return healed
     listing = client.get("/repos/%s/actions/workflows?per_page=100" % repo) or {}
     by_file = {item.get("path"): item for item in listing.get("workflows", []) if isinstance(item, dict)}
-    healed = []
+    performed = 0
     for workflow in workflows:
-        if len(healed) >= limit:
+        if performed >= limit:
             break
         item = by_file.get(workflow["path"])
         if not item or item.get("state") != "disabled_inactivity":
@@ -325,6 +329,7 @@ def enable_disabled(client, repo, workflows, state, now, skipped=None, limit=MAX
             continue
         state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         healed.append({"workflow": workflow["name"], "action": "enable"})
+        performed += 1
     return healed
 
 
@@ -461,7 +466,10 @@ def run(args, now=None, client=None):
                 "window_utc": window_label(start, end),
                 "maintenance": False,
             })
-            report["healed"].extend(enable_disabled(client, args.repo, workflows, state, now, report["skipped"]))
+            enable_disabled(
+                client, args.repo, workflows, state, now, report["skipped"],
+                healed=report["healed"],
+            )
             if report["failed"] or report["late"]:
                 heal(client, report, state, now)
         except LimitReached:
