@@ -531,6 +531,8 @@ def keepalive(args, now=None):
 
 
 WORKFLOW = """\
+# Purpose: Keep this repository's own scheduled workflows alive with its own token.
+# State: live
 # Keeps this repository's own scheduled workflows alive, with this repository's
 # own token. No secret and no other repository is involved.
 #
