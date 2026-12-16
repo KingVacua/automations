@@ -536,10 +536,10 @@ WORKFLOW = """\
 # Keeps this repository's own scheduled workflows alive, with this repository's
 # own token. No secret and no other repository is involved.
 #
-# Every 15 minutes it re-runs a scheduled workflow that failed, switches one
-# back on that GitHub disabled, and dispatches one that has gone quiet. It never
-# acts inside the maintenance window (02:00-03:00 America/Chicago); in that hour
-# it writes the status file and stops.
+# Every 15 minutes it dispatches its own scheduled workflows that missed two
+# periods, re-runs one that failed and switches one back on that GitHub
+# disabled. It never acts inside the maintenance window (02:00-03:00
+# America/Chicago); in that hour it writes the status file and stops.
 #
 # On day 1 at {keepalive_time} UTC it adds one line to `.github/keepalive.md`, so
 # GitHub does not switch the schedule off after 60 days without activity.
@@ -585,6 +585,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Dispatch scheduled workflows that missed their ticks
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
+        run: |
+          set -Eeuo pipefail
+          python3 .github/self-check/heal_missed_schedules.py \\
+            --repo "${{{{ github.repository }}}}" \\
+            --root . \\
+            --state "$SELF_CHECK_STATE" \\
+            --event "${{{{ github.event_name }}}}" \\
+            --self-workflow "${{{{ github.workflow_ref }}}}" \\
+            --self-name "${{{{ github.workflow }}}}"
 
       - name: Re-run, enable or dispatch this repository's own workflows
         env:
@@ -682,7 +696,7 @@ jobs:
           if git push --quiet origin HEAD:main; then
             echo "Keepalive pushed."
           else
-            # Main moved while this job ran. Re-sync with main, keep this run's
+            # Main moved while this job ran. Re-sync with origin/main, keep this run's
             # line, and try once more.
             echo "Push rejected; re-syncing with origin/main and retrying once."
             cp .github/keepalive.md "$RUNNER_TEMP/keepalive.md"
@@ -740,6 +754,11 @@ def render(args, now=None):
             handle.write(workflow_text(cron, keepalive_cron))
         with open(os.path.join(target, ".github", "self-check", "self_check.py"), "w", encoding="utf-8") as handle:
             handle.write(open(os.path.abspath(__file__), encoding="utf-8").read())
+        heal_source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "heal_missed_schedules.py")
+        if not os.path.isfile(heal_source):
+            raise SystemExit("heal_missed_schedules.py is missing next to self_check.py")
+        with open(os.path.join(target, ".github", "self-check", "heal_missed_schedules.py"), "w", encoding="utf-8") as handle:
+            handle.write(open(heal_source, encoding="utf-8").read())
         written.append(repo)
     print("Wrote the self-check for %d repos: %s" % (len(written), ", ".join(written)))
     return 0
