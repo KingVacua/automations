@@ -701,12 +701,6 @@ def enable_disabled(client, repo, workflows, state, now, skipped=None, limit=MAX
                 skipped.append({"workflow": workflow["name"], "reason": _short(error, 300)})
             state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             continue
-        except LimitReached:
-            raise
-        except Exception as error:  # noqa: BLE001 - one failed enable must not stop the rest
-            if skipped is not None:
-                skipped.append({"workflow": workflow["name"], "reason": _short(error, 300)})
-            continue
         state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         healed.append({"workflow": workflow["name"], "action": "enable"})
         performed += 1
@@ -734,11 +728,6 @@ def heal(client, report, state, now):
             report["skipped"].append({"workflow": _short(item["workflow"], 120), "reason": _short(error, 300)})
             state["reruns"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             continue
-        except LimitReached:
-            raise
-        except Exception as error:  # noqa: BLE001 - one failed rerun must not stop the rest
-            report["skipped"].append({"workflow": _short(item["workflow"], 120), "reason": _short(error, 300)})
-            continue
         state["reruns"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         report["healed"].append({"workflow": item["workflow"], "action": "rerun", "run_id": item["run_id"]})
         used += 1
@@ -761,13 +750,9 @@ def heal(client, report, state, now):
             )
         except NotFound as error:
             # A workflow without `workflow_dispatch` cannot be dispatched. Say so.
+            # Only a 404 is a skip. Other errors and a rate limit must stop the run.
             report["skipped"].append({"workflow": _short(item["workflow"], 120), "reason": _short(error, 300)})
             state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-            continue
-        except LimitReached:
-            raise
-        except Exception as error:  # noqa: BLE001 - one failed dispatch must not stop the rest
-            report["skipped"].append({"workflow": _short(item["workflow"], 120), "reason": _short(error, 300)})
             continue
         state["dispatches"][key] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         report["healed"].append({"workflow": item["workflow"], "action": "dispatch"})

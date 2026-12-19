@@ -679,11 +679,7 @@ class FailureHandlingTests(unittest.TestCase):
         self.assertEqual(SC.heal(client, report, state, NOW), 0)
         self.assertEqual(len(client.posts()), 3)
 
-    def test_one_failed_rerun_does_not_stop_the_next_failed_job(self):
-        workflows = [
-            workflow_entry("first", "a.yml"),
-            workflow_entry("second", "b.yml"),
-        ]
+    def test_failed_rerun_500_stops_the_run(self):
         report = {
             "repo": "o/r",
             "newest": None,
@@ -703,12 +699,14 @@ class FailureHandlingTests(unittest.TestCase):
 
         client = FakeClient(post_effect=post_effect)
         state = {"reruns": {}, "dispatches": {}}
-        performed = SC.heal(client, report, state, NOW)
-        self.assertEqual(performed, 1)
-        self.assertEqual([item["workflow"] for item in report["healed"]], ["second"])
-        self.assertEqual(report["skipped"][0]["workflow"], "first")
+        with self.assertRaisesRegex(RuntimeError, "HTTP 500"):
+            SC.heal(client, report, state, NOW)
+        self.assertEqual(report["healed"], [])
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(state["reruns"], {})
+        self.assertEqual(len(client.posts()), 1)
 
-    def test_one_failed_dispatch_does_not_stop_the_next_late_job(self):
+    def test_failed_dispatch_500_stops_the_run(self):
         report = {
             "repo": "o/r",
             "newest": None,
@@ -728,9 +726,12 @@ class FailureHandlingTests(unittest.TestCase):
 
         client = FakeClient(post_effect=post_effect)
         state = {"reruns": {}, "dispatches": {}}
-        performed = SC.heal(client, report, state, NOW)
-        self.assertEqual(performed, 1)
-        self.assertEqual(report["healed"][0]["workflow"], "second")
+        with self.assertRaisesRegex(RuntimeError, "HTTP 500"):
+            SC.heal(client, report, state, NOW)
+        self.assertEqual(report["healed"], [])
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(state["dispatches"], {})
+        self.assertEqual(len(client.posts()), 1)
 
     def test_success_conclusion_is_trusted_policy(self):
         # POLICY: the scheduler reads the GitHub run conclusion. A job that
