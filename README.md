@@ -33,7 +33,7 @@ needed: <owner>/<repo>`. The issue shows the numbers, the largest files and the
 steps. Compression means making the repository smaller: move a copied check to
 `KingVacua/pre-push-audit`, split the largest file, delete a generated file, or
 merge two workflows. On the next weekly run the check edits the same issue. It
-opens a new issue only when the old one is closed and a limit is crossed again.
+reopens the old issue only when it is closed and a limit is crossed again.
 
 The run stays green. The issue is the trigger, and a warning on the run page
 says how many repositories are over a limit. A trigger that failed, or that was
