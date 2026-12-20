@@ -752,7 +752,7 @@ class RepositoryWorkflowTests(unittest.TestCase):
             self.assertEqual(errors, [])
             self.assertEqual(
                 sorted(item["file"] for item in workflows),
-                ["complexity.yml", "scheduled-job.yml", "self-check.yml"],
+                ["complexity.yml", "heal-schedules.yml", "scheduled-job.yml", "self-check.yml"],
             )
 
 
