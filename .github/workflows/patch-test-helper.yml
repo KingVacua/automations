@@ -1,0 +1,36 @@
+# Purpose: Temporary helper to add the shared healer to the scheduled workflow list test.
+# State: temporary
+name: patch test helper
+
+on:
+  push:
+    branches: [chore/sync-healer-rnext]
+
+permissions: {}
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: chore/sync-healer-rnext
+      - name: Update expected workflow list
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tests/test_scheduler.py')
+          s = p.read_text()
+          old = '        ["complexity.yml", "scheduled-job.yml", "self-check.yml"],'
+          new = '        ["complexity.yml", "heal-schedules.yml", "scheduled-job.yml", "self-check.yml"],'
+          assert old in s and new not in s
+          p.write_text(s.replace(old, new, 1))
+          PY
+          git add tests/test_scheduler.py
+          git -c user.name='KingVacua' -c user.email='KingVacua@users.noreply.github.com' commit -q -m 'Expect the shared healer in the scheduled workflow list'
+          git push origin HEAD:chore/sync-healer-rnext
