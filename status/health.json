@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repo": "KingVacua/automations",
-  "changed_at": "2026-12-21T07:37:42Z",
+  "changed_at": "2026-12-21T16:47:43Z",
   "maintenance": false,
   "window_local": "02:00-03:00",
   "window_tz": "America/Chicago",
@@ -11,15 +11,20 @@
       "repo": "KingVacua/automations",
       "newest": {
         "workflow": "self-check",
-        "sha": "42e3879",
+        "sha": "5b00d43",
         "conclusion": "in_progress",
-        "started_at": "2026-12-21T07:37:30Z"
+        "started_at": "2026-12-21T16:47:31Z"
       },
       "late": [],
       "failed": [],
       "healed": [],
-      "skipped": [],
-      "checked_at": "2026-12-21T07:37:42Z",
+      "skipped": [
+        {
+          "workflow": "-",
+          "reason": "skipped a run with an unreadable workflow path"
+        }
+      ],
+      "checked_at": "2026-12-21T16:47:43Z",
       "window_local": "02:00-03:00",
       "window_tz": "America/Chicago",
       "window_utc": "08:00-09:00 UTC",
