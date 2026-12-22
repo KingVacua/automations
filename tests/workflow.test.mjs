@@ -49,3 +49,19 @@ test("ci workflow keeps the test job, timeout, permissions and pinned actions", 
     assert.match(action, /@[0-9a-f]{40}$/, `action is not pinned to a full commit SHA: ${action}`);
   }
 });
+
+test("schedule digest job keeps read-only issues permission for its issues read", () => {
+  const schedule = path.join(REPO, ".github", "workflows", "scheduled-job.yml");
+  const text = readFileSync(schedule, "utf8");
+  const start = text.search(/^  digest:\n/m);
+  assert.notEqual(start, -1, "scheduled-job.yml has no digest job");
+  const rest = text.slice(start + 1);
+  const next = rest.search(/^  [a-zA-Z0-9_-]+:\n/m);
+  const block = next === -1 ? rest : rest.slice(0, next);
+  assert.match(
+    block,
+    /^    permissions:\n      contents: read\b[^\n]*\n      issues: read\b[^\n]*\n/m,
+    "digest job must grant issues: read for GET /repos/{repo}/issues"
+  );
+  assert.ok(!/issues:\s*write/.test(block), "digest job must not get issues: write");
+});
