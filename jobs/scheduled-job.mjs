@@ -12,6 +12,7 @@ import {
   saveKnown,
   thisRepository,
   only,
+  tokenSource,
 } from "./github.mjs";
 import { mergeState, validateKnownFailures } from "./state.mjs";
 import {
@@ -301,6 +302,11 @@ async function runCheck(d) {
 }
 
 async function runDigest(d) {
+  if (d.tokenSource === "no token") {
+    console.error("Error: GitHub token is missing. Set GH_TOKEN or GITHUB_TOKEN to run the digest.");
+    process.exitCode = 1;
+    return;
+  }
   warnNoToken(d);
   const since = hoursAgo(HOURS, d.now);
   const rows = await scan(since, d);
@@ -399,6 +405,7 @@ export async function runTask(name = "check", options = {}) {
     saveKnown,
     thisRepository,
     only,
+    tokenSource,
     log: (line) => console.log(line),
     appendSummary: async (text) => {
       if (process.env.GITHUB_STEP_SUMMARY) {

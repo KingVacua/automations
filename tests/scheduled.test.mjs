@@ -322,7 +322,7 @@ test("scheduled-job digest writes atomically and keeps old output on a failed wr
   writeFileSync(marker, "old", "utf8");
   const result = runCli("scheduled-job.mjs", ["digest"], {
     cwd: dir,
-    env: singleEnv(),
+    env: singleEnv({ GITHUB_TOKEN: "token" }),
     scenario: { routes: singleRoutes() },
   });
   assert.notEqual(result.status, 0);
@@ -333,11 +333,25 @@ test("scheduled-job digest writes atomically and keeps old output on a failed wr
   assert.ok(!/EISDIR|ENOTDIR|EEXIST/.test(result.stderr), result.stderr);
 });
 
-test("scheduled-job digest succeeds with valid data and writes the report", () => {
-  const dir = tempDir("digest-ok-");
+test("scheduled-job digest fails with one plain line when its token is missing", () => {
+  const dir = tempDir("digest-no-token-");
   const result = runCli("scheduled-job.mjs", ["digest"], {
     cwd: dir,
     env: singleEnv(),
+    scenario: { routes: singleRoutes() },
+  });
+  assert.notEqual(result.status, 0);
+  assert.ok(oneErrorLine(result.stderr), result.stderr);
+  assert.match(result.stderr, /token is missing/i);
+  assert.equal(result.calls.length, 0);
+  assert.ok(!existsSync(path.join(dir, "reports", "digest.md")));
+});
+
+test("scheduled-job digest writes the report and exits 0 with a stubbed client", () => {
+  const dir = tempDir("digest-ok-");
+  const result = runCli("scheduled-job.mjs", ["digest"], {
+    cwd: dir,
+    env: singleEnv({ GITHUB_TOKEN: "token" }),
     scenario: { routes: singleRoutes() },
   });
   assert.equal(result.status, 0, result.stderr);
