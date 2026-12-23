@@ -17,9 +17,9 @@ function jobBlock(text, name) {
 
 test("scheduler workflows keep their overlap guards", () => {
   const schedule = workflow("scheduled-job.yml");
-  assert.match(schedule, /^concurrency:\n  group: schedule\n  cancel-in-progress: false\n/m);
+  assert.match(schedule, /^concurrency:\n  group: schedule-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false\n/m);
   const complexity = workflow("complexity.yml");
-  assert.match(complexity, /^concurrency:\n  group: complexity\n  cancel-in-progress: false\n/m);
+  assert.match(complexity, /^concurrency:\n  group: complexity-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false\n/m);
   const selfCheck = workflow("self-check.yml");
   assert.match(selfCheck, /^concurrency:\n  group: self-check-\$\{\{ github\.event\.schedule \|\| 'manual' \}\}\n  cancel-in-progress: false\n/m);
   for (const job of ["check", "keepalive"]) {

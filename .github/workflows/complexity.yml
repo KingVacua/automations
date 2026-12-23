@@ -16,7 +16,7 @@ on:
 
 # One run at a time.
 concurrency:
-  group: complexity
+  group: complexity-${{ github.ref }}
   cancel-in-progress: false
 
 # The job reads, and it opens the trigger issue with GH_TOKEN.
