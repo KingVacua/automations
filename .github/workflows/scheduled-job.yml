@@ -22,7 +22,7 @@ on:
 
 # One run at a time. A second run waits and does not start at the same time.
 concurrency:
-  group: schedule
+  group: schedule-${{ github.ref }}
   cancel-in-progress: false
 
 # The hourly check saves the list of failures it already reported in an issue.
