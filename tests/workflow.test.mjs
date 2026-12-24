@@ -33,8 +33,16 @@ test("ci workflow triggers on source, hook, installer and test changes", () => {
 
   for (const required of REQUIRED_PATHS) {
     const count = onBlock.split(`'${required}'`).length - 1;
-    assert.ok(count >= 2, `trigger path ${required} must be in both push and pull_request`);
+    assert.ok(count >= 1, `trigger path ${required} must be in push`);
   }
+  const prStart = onBlock.indexOf("\n  pull_request:\n");
+  const prEnd = onBlock.indexOf("\n  workflow_dispatch:");
+  assert.ok(prStart !== -1 && prEnd > prStart, "ci workflow has no pull_request block");
+  const prBlock = onBlock.slice(prStart, prEnd);
+  assert.ok(
+    !/^\s+paths(-ignore)?:/m.test(prBlock),
+    "pull_request must run on every pull request so the required test check reports"
+  );
 });
 
 test("ci workflow keeps the test job, timeout, permissions and pinned actions", () => {

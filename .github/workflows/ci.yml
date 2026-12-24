@@ -16,17 +16,6 @@ on:
       - 'status/**'
       - '.pre-push-audit.conf.example'
   pull_request:
-    paths:
-      - '.github/workflows/**'
-      - '.github/workflows/ci.yml'
-      - '.github/self-check/**'
-      - 'jobs/**'
-      - 'tests/**'
-      - 'hooks/**'
-      - 'install.sh'
-      - 'package.json'
-      - 'status/**'
-      - '.pre-push-audit.conf.example'
   workflow_dispatch:
 permissions:
   contents: read
