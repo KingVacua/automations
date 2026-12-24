@@ -290,6 +290,7 @@ function safePath(value, limit = 300) {
   let text = redact(String(value ?? ""));
   text = text.replace(/[\u0000-\u001f\u007f]+/g, " ");
   text = text
+    .replace(/\\/g, "\\\\")
     .replace(/`/g, "'")
     .replace(/\|/g, "\\|")
     .replace(/</g, "&lt;")
