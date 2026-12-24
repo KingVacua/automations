@@ -74,7 +74,7 @@ export function escapeCommand(value) {
 }
 
 export function mdCell(value, limit = 300) {
-  return safeMessage(value, limit).replace(/\|/g, "\\|");
+  return safeMessage(value, limit).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
 export function isValidGithubUrl(value) {
