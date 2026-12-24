@@ -44,3 +44,14 @@ read adds a warning with its name and the reason.
 Opening issues needs the `GH_TOKEN` secret. Without the secret the check
 measures the public repositories of the account, opens no issue, and puts a
 warning with the reason on the run page.
+
+## Status snapshots
+
+`main` is protected. The self-check workflow writes its status snapshots to the
+unprotected `status` branch, never to `main`:
+
+- [status/health.json](https://raw.githubusercontent.com/KingVacua/automations/status/status/health.json)
+- [status/heal.json](https://raw.githubusercontent.com/KingVacua/automations/status/status/heal.json)
+
+See also [status/README.md](status/README.md).
+
