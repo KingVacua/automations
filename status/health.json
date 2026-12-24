@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repo": "KingVacua/automations",
-  "changed_at": "2026-12-23T23:51:03Z",
+  "changed_at": "2026-12-24T04:13:37Z",
   "maintenance": false,
   "window_local": "02:00-03:00",
   "window_tz": "America/Chicago",
@@ -10,16 +10,34 @@
     {
       "repo": "KingVacua/automations",
       "newest": {
-        "workflow": "self-check",
-        "sha": "83543ce",
-        "conclusion": "in_progress",
-        "started_at": "2026-12-23T23:50:51Z"
+        "workflow": "heal missed schedules",
+        "sha": "ea0496d",
+        "conclusion": "pending",
+        "started_at": "2026-12-24T04:13:35Z"
       },
-      "late": [],
+      "late": [
+        {
+          "workflow": "complexity",
+          "file": "complexity.yml",
+          "last": null,
+          "reason": "no run on main"
+        },
+        {
+          "workflow": "schedule",
+          "file": "scheduled-job.yml",
+          "last": "2026-12-24T00:07:49Z",
+          "reason": "quiet for 245 minutes"
+        }
+      ],
       "failed": [],
-      "healed": [],
+      "healed": [
+        {
+          "workflow": "complexity",
+          "action": "dispatch"
+        }
+      ],
       "skipped": [],
-      "checked_at": "2026-12-23T23:51:03Z",
+      "checked_at": "2026-12-24T04:13:37Z",
       "window_local": "02:00-03:00",
       "window_tz": "America/Chicago",
       "window_utc": "08:00-09:00 UTC",
