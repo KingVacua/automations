@@ -31,3 +31,14 @@ Evidence: run 51090674729 (workflow `schedule`, job `digest` 157759558266, commi
 Fix: added `permissions: contents: read` and `issues: read` to the `digest` job, with the `issues: read` comment tied to the `GET /repos/{repo}/issues` call. Added a guard in `runDigest()` that fails with one plain `Error:` line and writes no report when neither `GH_TOKEN` nor `GITHUB_TOKEN` is set. No check was weakened, no step was skipped, and the `check` job, `self-check.yml`, both cron lines and every other workflow were left alone. Tests cover the missing-token failure, the stubbed-client success, and the read-only `issues: read` job permission.
 
 Rule: a job that reads issues needs `issues: read`; `issues: write` on another job does not cover it. When a workflow sets top-level `permissions:`, every job that calls an API outside `contents: read` must grant that read scope itself, tied to the exact API call. A report job that cannot authenticate must exit nonzero with one plain line and write no report, never fall back to a partial report on a green run.
+
+## 2026-12-25 - stale-run concurrency group keyed on the commit id cancelled nothing (K-12) - automations
+
+Cause (K-12): `.github/workflows/ci.yml` set `group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}` with `cancel-in-progress: true`. Each new commit made a new group, so a stale run for the same branch kept running after a new push and kept burning minutes.
+
+Evidence: the `concurrency` block in `ci.yml` on 2026-12-25 had the commit id in the group with `cancel-in-progress: true`; P13 and P74 accepted the old shape, and `tests/scheduler.test.mjs` only checks the scheduled workflows.
+
+Fix: `ci.yml` now uses `group: ${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`: a new pull request push cancels the stale run on the same ref, and a push to `main`, a schedule or a manual dispatch never cancels a run. Every job and check is unchanged. `AGENTS.md` records the process rules.
+
+Rule (K-12): cancel stale pull request runs with a workflow-and-ref group and `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` on a read-only job; never put `github.sha` in the group together with `cancel-in-progress: true`, and never cancel a required check on `main`. Leave the shared `self-check-template.yml` copy untouched. Run `npm test` after changing a workflow.
+
