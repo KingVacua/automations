@@ -287,7 +287,7 @@ show_failures() {  # show_failures <file> [lines]
           next
         }
         # jest prints Expected/Received or the error type.
-        if (pending ~ /^\342\227\217/ && line ~ /^[ \t]* (Expected|Received|Error|TypeError):/) {
+        if (pending ~ /^\342\227\217/ && line ~ /^[ \t]*(Expected|Received|Error|TypeError):/) {
           reason = t
           flush()
           next
