@@ -1,0 +1,135 @@
+# Purpose: Apply the knowledge sync on this branch, remove this temporary workflow, and push once.
+# State: live
+name: tmp apply knowledge sync
+on:
+  push:
+    branches: [knowledge-sync-2026-12-27]
+    paths:
+      - .github/workflows/tmp-apply-knowledge-sync.yml
+permissions: {}
+concurrency:
+  group: tmp-apply-knowledge-sync-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  apply:
+    name: Apply knowledge sync and push
+    if: github.ref == 'refs/heads/knowledge-sync-2026-12-27'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      SYNC_REPO: automations
+      SYNC_MODE: select
+      SYNC_KEEP: "12"
+      SYNC_NAMED: "0,1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: knowledge-sync-2026-12-27
+          persist-credentials: true
+      - name: Apply knowledge sync, remove temporary workflow, commit and push
+        run: |
+          set -Eeuo pipefail
+          cp plans/knowledge/ci-causes.md /tmp/old-ci-causes.md
+          curl -fsSL "https://raw.githubusercontent.com/KingVacua/pre-push-audit/d609367ba127e617901202fb9f17460af35653be/plans/knowledge/ci-causes.md" -o plans/knowledge/ci-causes.md
+          python3 - <<'PY'
+          import os, re
+          repo = os.environ["SYNC_REPO"]
+          mode = os.environ["SYNC_MODE"]
+          keep = [int(x) for x in os.environ.get("SYNC_KEEP", "").split(",") if x]
+          named_idx = [int(x) for x in os.environ.get("SYNC_NAMED", "").split(",") if x]
+          old_path = "/tmp/old-ci-causes.md"
+          target = "plans/knowledge/ci-causes.md"
+          text = open(old_path, encoding="utf-8").read()
+          def sections(text):
+              lines = text.splitlines()
+              heads = [(i, l[3:]) for i, l in enumerate(lines) if l.startswith("## ")]
+              out = []
+              for idx, (start, head) in enumerate(heads):
+                  end = heads[idx + 1][0] if idx + 1 < len(heads) else len(lines)
+                  out.append((head, "\n".join(lines[start + 1:end]).strip()))
+              return out
+          def flds(body):
+              f = {}; cur = None
+              for raw in body.splitlines():
+                  m = re.match(r"^(Cause|Evidence|Fix|Fixed by|Did not work|Rule|Prevention|Status)(?: \(K-\d+\))?:\s*(.*)$", raw.strip())
+                  if m:
+                      cur = m.group(1); f[cur] = m.group(2).strip()
+                  elif cur and raw.strip():
+                      f[cur] = (f[cur] + " " + raw.strip()).strip()
+              return f
+          def clean(t):
+              return " ".join(re.sub(r"^\(K-\d+\):\s*", "", t or "").strip().split())
+          def entry(n, date, title, repos, cause, evidence, fixed, prevention, symptom=None, did=None):
+              m = re.match(r"^\(P(\d+)\)", prevention or "")
+              guard = ("P" + m.group(1)) if (m and int(m.group(1)) <= 144) else "manual - no current P rule covers this repository-specific cause; the tests or checks named in Prevention guard it."
+              symptom = symptom or ("Symptom: " + title.rstrip(".") + ".")
+              did = did or "No separate failed attempt was recorded; the change described in Fixed by removed the cause."
+              cause = clean(cause) or title
+              evidence = " ".join((evidence or "").split()) or "The cause was recorded in this repository's old knowledge copy; no separate run id was recorded."
+              fixed = " ".join((fixed or "").split()) or "The fix is recorded in the old knowledge copy; the prevention rule below describes the check or test now in place."
+              prevention = clean(prevention) or "Keep the fix and its tests or checks in place; do not weaken the check."
+              return ("## %s - %s (K-%d) - %s\n\nSeen: %s\n\n%s\n\nCause (K-%d): %s\n\nEvidence: %s\n\nFixed by: %s\n\nDid not work: %s\n\nGuard: %s\n\nPrevention (K-%d): %s\n\nStatus: closed.\n" % (date, title.rstrip("."), n, repos, date, symptom, n, cause, evidence, fixed, did, guard, n, prevention))
+          blocks = sections(text)
+          old = []
+          named = []
+          for head, body in blocks:
+              m = re.match(r"^(\d{4}-\d{2}-\d{2}) - (.*?) \(K-(\d+)(?: / P\d+)?\) - (.*)$", head)
+              if m:
+                  old.append((m.group(1), m.group(2).strip(), int(m.group(3)), m.group(4).strip(), flds(body)))
+                  continue
+              m = re.match(r"^(\d{4}-\d{2}-\d{2}) - (.*)$", head)
+              if m and "(K-" not in head:
+                  named.append((m.group(1), m.group(2).strip(), flds(body)))
+          def conv_old(e, n):
+              date, title, k, repos, f = e
+              return entry(n, date, title, repos, f.get("Cause", ""), f.get("Evidence", ""), f.get("Fix") or f.get("Fixed by") or "", f.get("Rule") or f.get("Prevention") or "", did=f.get("Did not work"))
+          def conv_named(e, n):
+              date, title, f = e
+              return entry(n, date, title, repo, f.get("Cause", ""), f.get("Evidence", ""), f.get("Fix") or f.get("Fixed by") or "", f.get("Rule") or f.get("Prevention") or "", did=f.get("Did not work"))
+          parts = []
+          n = 145
+          if mode == "hardening":
+              for head, body in blocks:
+                  if not head.startswith("Cause:"):
+                      continue
+                  title = head[len("Cause:"):].strip()
+                  para = []; bullets = []
+                  for l in [x.strip() for x in body.splitlines()]:
+                      if not l:
+                          continue
+                      if l.startswith("- Prevention rule:"):
+                          bullets.append(l[len("- Prevention rule:"):].strip())
+                      elif l.startswith("- "):
+                          bullets.append(l[2:].strip())
+                      elif not bullets:
+                          para.append(l)
+                  if "stale-run concurrency" in title.lower():
+                      continue
+                  parts.append(entry(n, "2026-12-27", title, repo, " ".join(para), "Recorded in the repository's old hardening table in plans/knowledge/ci-causes.md; see the checks and tests named in Prevention.", "The checks, tests and generated lists named in Prevention now guard this cause in the repository.", " ".join(bullets), symptom="Symptom: " + title.rstrip(".") + ".", did="No separate failed attempt was recorded; the new checks and tests in Prevention closed the gap."))
+                  n += 1
+          elif mode == "vi":
+              for e in old:
+                  if e[2] == 11:
+                      continue
+                  if e[2] == 19 or e[2] == 111 or 20 <= e[2] <= 33:
+                      parts.append(conv_old(e, n)); n += 1
+              for e in named:
+                  parts.append(conv_named(e, n)); n += 1
+          else:
+              for e in old:
+                  if e[2] in keep:
+                      parts.append(conv_old(e, n)); n += 1
+              for idx in named_idx:
+                  parts.append(conv_named(named[idx], n)); n += 1
+          with open(target, "a", encoding="utf-8") as f:
+              f.write("\n" + "\n".join(parts))
+          print("appended entries:", len(parts))
+          PY
+          rm -f .github/workflows/tmp-apply-knowledge-sync.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "knowledge: sync ci-causes with canonical and keep repo causes (2026-12-27)"
+          git push origin HEAD:knowledge-sync-2026-12-27
