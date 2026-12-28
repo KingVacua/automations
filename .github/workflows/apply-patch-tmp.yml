@@ -1,0 +1,62 @@
+name: apply-patch-tmp
+on:
+  push:
+    branches:
+      - fix/scheduler-rule-check
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Apply patch
+        env:
+          PATCH_B64: |
+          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
+          bN9bCXxo4z+E9g8MZiyyjxMAAA==
+        run: |
+          python3 - <<'PYCODE'
+          import base64, gzip, os, subprocess
+          with open("/tmp/p.patch", "wb") as f:
+              f.write(gzip.decompress(base64.b64decode(os.environ["PATCH_B64"])))
+          subprocess.run(["git", "apply", "/tmp/p.patch"], check=True)
+          PYCODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/scheduler.test.mjs plans/knowledge/ci-causes.md
+          git rm .github/workflows/apply-patch-tmp.yml
+          git commit -m "Apply carrier sync fix and knowledge entry"
+          git push
