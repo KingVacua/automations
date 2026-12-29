@@ -9,6 +9,7 @@ Internal scheduling and event automations on GitHub Actions.
 | `schedule` | Every hour at :07 | Reads every repository. Turns the run red when a run failed that was not reported before. |
 | `schedule` | Every day at 07:20 | Writes a report of the last 24 hours: commits, issues, pull requests, broken runs. |
 | `complexity` | Every Monday at 06:40 | Measures each repository. Opens one issue where a repository grew past a limit. |
+| `carrier sync drift` | Every Monday at 05:12 | Checks the shared file copies of all 18 contract repositories. Writes one report table and updates one issue titled `Carrier sync drift report`. |
 | `self-check` | Every 15 minutes | Re-runs, switches on or dispatches this repository's own scheduled workflows. |
 
 Run one by hand: Actions → pick the workflow → Run workflow.
@@ -44,6 +45,29 @@ read adds a warning with its name and the reason.
 Opening issues needs the `GH_TOKEN` secret. Without the secret the check
 measures the public repositories of the account, opens no issue, and puts a
 warning with the reason on the run page.
+
+## Carrier sync drift report
+
+The weekly `carrier sync drift` workflow runs every Monday at 05:12 UTC and by
+hand. It checks out `KingVacua/pre-push-audit` at a pinned commit, clones the
+18 contract repositories read-only, and runs
+`scripts/carrier_sync_guard.py --drift-report --dry-run` to compare every
+shared file copy with the canonical copy.
+
+It writes one report table to the run summary with these columns:
+
+| Repo | Shared file state | First problem |
+| --- | --- | --- |
+
+The state is `in sync`, `behind`, `missing file` or `unreadable`. The workflow
+then opens or updates exactly one issue titled `Carrier sync drift report`. It
+never opens a second issue and never comments on any issue.
+
+A repository it cannot read is listed in the report as `unreadable` with the
+reason, and the run still ends green. The workflow has `contents: read` only:
+it changes no file and writes nothing in any other repository. The single issue
+is written with the `GH_TOKEN` secret; without the secret the report still
+shows in the run summary and a warning names the missing secret.
 
 ## Status snapshots
 
