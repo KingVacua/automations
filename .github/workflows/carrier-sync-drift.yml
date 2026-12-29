@@ -1,0 +1,88 @@
+# Purpose: Report shared-file drift across all 18 contract repositories once a week.
+# State: live
+# Runs on a timer and by hand. It checks out KingVacua/pre-push-audit at a pinned
+# commit, clones the 18 contract repositories read-only, and runs
+# scripts/carrier_sync_guard.py --drift-report --dry-run. It writes one report
+# table to the run summary and opens or updates one issue titled
+# "Carrier sync drift report" in this repository. It changes no file in any
+# repository. A repository that cannot be read is listed as unreadable with its
+# reason and the run stays green.
+name: carrier sync drift
+
+on:
+  schedule:
+    # Monday at 05:12 UTC. The minute 12 is unused by the other workflows here.
+    - cron: "12 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time. The ref key keeps a manual run on another branch separate.
+concurrency:
+  group: carrier-sync-drift-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out pre-push-audit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: KingVacua/pre-push-audit
+          ref: 53c6b7464c4d73abc11f9c108f4fb8c7b4f765e0
+          path: ppa
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 20
+
+      - name: Clone the contract repositories read-only
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          with open("ppa/contract/contract.json", encoding="utf-8") as handle:
+              repos = sorted(json.load(handle)["repos"])
+          os.makedirs("clones", exist_ok=True)
+          unreadable = {}
+          for repo in repos:
+              target = os.path.join("clones", repo.split("/", 1)[1])
+              result = subprocess.run(
+                  ["git", "clone", "--depth", "1", "--quiet", "https://github.com/%s.git" % repo, target],
+                  capture_output=True,
+                  text=True,
+              )
+              if result.returncode != 0:
+                  lines = (result.stderr or result.stdout or "clone failed").strip().splitlines()
+                  unreadable[repo] = "repository could not be cloned: %s" % (lines[0] if lines else "clone failed")
+          with open("unreadable.json", "w", encoding="utf-8") as handle:
+              json.dump(unreadable, handle, indent=2)
+          print("cloned %d of %d repositories" % (len(repos) - len(unreadable), len(repos)))
+          PY
+
+      - name: Scan shared files in dry mode
+        run: |
+          set -Eeuo pipefail
+          mkdir -p reports
+          python3 ppa/scripts/carrier_sync_guard.py --drift-report --dry-run \
+            --clones clones \
+            --table ppa/config/shared-files.json \
+            --unreadable unreadable.json \
+            --json > reports/carrier-sync-drift.json
+
+      - name: Write the report and update the single issue
+        env:
+          # GH_TOKEN opens or updates the one report issue in this repository.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node jobs/carrier-sync-drift.mjs reports/carrier-sync-drift.json
