@@ -53,8 +53,10 @@ test("catch-up rules stay in the self-check scheduler scripts", () => {
   const heal = readFileSync(path.join(REPO, ".github", "self-check", "heal_missed_schedules.py"), "utf8");
   assert.match(heal, /def on_cooldown\(/, "heal cooldown rule was removed");
   assert.match(heal, /on_cooldown\(state, key, now, cooldown\)/, "heal no longer checks cooldown");
-  assert.match(heal, /gap\s*=\s*workflow\["period_minutes"\][\s\S]{0,120}?if\s+age\s*<=\s*gap\s*:/, "heal expected-gap threshold was removed");
-  assert.match(heal, /age_seconds\s*<=\s*2\s*\*\s*workflow\["period_minutes"\]\s*\*\s*60/, "heal legacy staleness threshold was removed");
+  assert.match(heal, /GAP_TOLERANCE_MINUTES\s*=\s*1\b/, "heal one-minute gap tolerance was removed");
+  assert.match(heal, /gap\s*=\s*workflow_gap_minutes\(workflow,\s*now\)/, "heal cron-derived gap rule was removed");
+  assert.match(heal, /if\s+age\s*<=\s*gap\s*\+\s*GAP_TOLERANCE_MINUTES\s*:/, "heal expected-gap tolerance threshold was removed");
+  assert.match(heal, /age_seconds\s*<=\s*\(2\s*\*\s*gap\s*\+\s*GAP_TOLERANCE_MINUTES\)\s*\*\s*60/, "heal legacy staleness threshold was removed");
   assert.match(heal, /def self_check_key\(/, "heal shared day key was removed");
   assert.match(heal, /state\["dispatches"\]\[key\] = stamp/, "heal no longer records a dispatch");
 
@@ -67,8 +69,8 @@ test("catch-up rules stay in the self-check scheduler scripts", () => {
 
 test("heal skips a last run inside the expected gap before dispatch", () => {
   const heal = readFileSync(path.join(REPO, ".github", "self-check", "heal_missed_schedules.py"), "utf8");
-  const gapRule = heal.indexOf('gap = workflow["period_minutes"]');
-  const skipRule = heal.indexOf("if age <= gap:");
+  const gapRule = heal.indexOf("gap = workflow_gap_minutes(workflow, now)");
+  const skipRule = heal.indexOf("if age <= gap + GAP_TOLERANCE_MINUTES:");
   const dispatch = heal.indexOf("client.post(dispatch_path, {\"ref\": \"main\"})");
   assert.ok(gapRule !== -1, "heal expected-gap rule was removed");
   assert.ok(skipRule > gapRule, "heal no longer compares age with the expected gap");
