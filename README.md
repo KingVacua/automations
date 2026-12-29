@@ -64,10 +64,12 @@ then opens or updates exactly one issue titled `Carrier sync drift report`. It
 never opens a second issue and never comments on any issue.
 
 A repository it cannot read is listed in the report as `unreadable` with the
-reason, and the run still ends green. The workflow has `contents: read` only:
-it changes no file and writes nothing in any other repository. The single issue
-is written with the `GH_TOKEN` secret; without the secret the report still
-shows in the run summary and a warning names the missing secret.
+reason, and the run still ends green. The workflow has `contents: read` and
+gives the job only `issues: write` in this repository, for the one report
+issue: it changes no file and writes nothing in any other repository. The
+issue is written with the `GH_TOKEN` secret when it is set, and with the
+built-in `GITHUB_TOKEN` otherwise. If the issue write fails, the report still
+shows in the run summary and a warning gives the reason.
 
 ## Status snapshots
 
