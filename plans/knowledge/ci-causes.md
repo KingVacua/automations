@@ -2910,3 +2910,23 @@ Guard: manual - `tests/scheduler.test.mjs` guards the catch-up rules and the exp
 Prevention (K-161): before a carrier sync merges a shared file into a repo, run that repo's full CI test command on the sync branch (for automations, `npm test`, including both Node and Python tests) and merge only when every job passes; then check the newest `main` run after merge. Never merge on shared-drift checks alone.
 
 Status: closed.
+
+## 2026-12-29 - carrier sync drift was seen only when a build broke (K-169) - automations
+
+Seen: 2026-12-29
+
+Symptom: a shared file copy could fall behind canonical `KingVacua/pre-push-audit` main in any of the 18 contract repositories, and the drift showed only when a build or a push failed.
+
+Cause (K-169): shared-file drift had no weekly cross-repository report. The drift checks ran inside each repository and in `pre-push-audit`, so a quiet repository with a missing or stale shared copy could stay unseen until a build used it.
+
+Evidence: no failed run caused this entry. The gap was seen while adding the K-168 heal backstop and syncing shared files across four repositories.
+
+Fixed by: added `.github/workflows/carrier-sync-drift.yml` (every Monday at 05:12 UTC and by hand) that checks out `KingVacua/pre-push-audit` at a pinned commit, clones the 18 contract repositories read-only, and runs `scripts/carrier_sync_guard.py --drift-report --dry-run`. It writes one table (repo, shared file state, first problem) to the run summary and opens or updates exactly one issue titled `Carrier sync drift report`. A repository that cannot be read is listed as `unreadable` with the reason and the run stays green. The workflow keeps top-level `contents: read` and gives the job only `issues: write` in this repository for the single report issue; no secret is needed. `tests/carrier-sync-drift.test.mjs` covers all in sync, one repository behind, one file missing and one repository that errors on read with artificial data.
+
+Did not work: no separate failed attempt was recorded; the change removes the reporting gap.
+
+Guard: manual - `tests/carrier-sync-drift.test.mjs` guards the report table, the single issue update and the unreadable row.
+
+Prevention (K-169): a shared file copy that drifts from canonical must be reported on a weekly schedule, before a build breaks. Run `scripts/carrier_sync_guard.py --drift-report --dry-run` from `KingVacua/pre-push-audit` at the pinned commit, keep the report in one issue titled `Carrier sync drift report`, and list an unreadable repository with its reason without failing the run.
+
+Status: closed.

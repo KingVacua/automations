@@ -754,6 +754,7 @@ class RepositoryWorkflowTests(unittest.TestCase):
                 sorted(item["file"] for item in workflows),
                 [
                     "alert-guard.yml",
+                    "carrier-sync-drift.yml",
                     "complexity.yml",
                     "heal-schedules.yml",
                     "scheduled-job.yml",
