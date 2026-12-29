@@ -50,8 +50,8 @@ warning with the reason on the run page.
 
 The weekly `carrier sync drift` workflow runs every Monday at 05:12 UTC and by
 hand. It checks out `KingVacua/pre-push-audit` at a pinned commit, clones the
-18 contract repositories read-only, and runs
-`scripts/carrier_sync_guard.py --drift-report --dry-run` to compare every
+18 contract repositories read-only, and runs the carrier sync guard from
+`KingVacua/pre-push-audit` with `--drift-report --dry-run` to compare every
 shared file copy with the canonical copy.
 
 It writes one report table to the run summary with these columns:
@@ -80,4 +80,3 @@ unprotected `status` branch, never to `main`:
 - [status/heal.json](https://raw.githubusercontent.com/KingVacua/automations/status/status/heal.json)
 
 See also [status/README.md](status/README.md).
-
