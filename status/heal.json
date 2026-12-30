@@ -17,7 +17,7 @@
     "KingVacua/automations|heal missed schedules|2026-12-27": "2026-12-27T20:36:48Z",
     "KingVacua/automations|heal missed schedules|2026-12-28": "2026-12-28T17:42:03Z",
     "KingVacua/automations|heal missed schedules|2026-12-29": "2026-12-29T22:29:48Z",
-    "KingVacua/automations|heal missed schedules|2026-12-30": "2026-12-30T18:02:09Z",
+    "KingVacua/automations|heal missed schedules|2026-12-30": "2026-12-30T23:32:05Z",
     "KingVacua/automations|schedule|2026-12-14": "2026-12-14T23:37:40Z",
     "KingVacua/automations|schedule|2026-12-17": "2026-12-17T22:36:13Z",
     "KingVacua/automations|schedule|2026-12-18": "2026-12-18T22:43:23Z",
@@ -49,7 +49,7 @@
     "KingVacua/automations|self-check|2026-12-28": "2026-12-28T21:26:49Z",
     "KingVacua/automations|self-check|2026-12-29": "2026-12-29T20:18:40Z",
     "KingVacua/automations|self-check|2026-12-30": "2026-12-30T22:21:35Z",
-    "heal|KingVacua/automations|.github/workflows/heal-schedules.yml": "2026-12-30T18:02:09Z",
+    "heal|KingVacua/automations|.github/workflows/heal-schedules.yml": "2026-12-30T23:32:05Z",
     "heal|KingVacua/automations|.github/workflows/scheduled-job.yml": "2026-12-30T22:21:35Z",
     "heal|KingVacua/automations|.github/workflows/self-check.yml": "2026-12-30T22:21:35Z"
   },
