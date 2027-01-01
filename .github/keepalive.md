@@ -6,3 +6,4 @@ activity; this line is that activity.
 - 2026-12-14 monthly keepalive
 - 2026-12-16 monthly keepalive
 - 2026-12-20 monthly keepalive
+- 2027-01-01 monthly keepalive
